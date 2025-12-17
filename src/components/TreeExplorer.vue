@@ -72,9 +72,10 @@ const idMap = computed(() => {
 const getDataPath = (data: ExplorerRow): string[] => {
 
   const path: string[] = []
-  const visited = new Set<Id>()
-  let currentId: Id | null = data.parent
+  const visited = new Set<Id>() // Защита от циклических ссылок
+  let currentId: Id | null = data.parent // Начинаем с родителя текущего элемента
   
+  // Поднимаемся от элемента к корню
   while (currentId !== null) {
     if (visited.has(currentId)) {
       console.warn('Обнаружен цикл в данных:', currentId)
@@ -82,14 +83,14 @@ const getDataPath = (data: ExplorerRow): string[] => {
     }
     visited.add(currentId)
     
-    const parent = idMap.value.get(currentId)
+    const parent = idMap.value.get(currentId) // поиск родителя
     if (!parent) break
     
-    path.unshift(String(parent.label)) 
-    currentId = parent.parent
+    path.unshift(String(parent.label))  // Добавляем в начало массива
+    currentId = parent.parent // Переходим к родителю родителя
   }
   
-  path.push(String(data.label))
+  path.push(String(data.label)) // Добавляем элемент в конец
   
 
   return path
