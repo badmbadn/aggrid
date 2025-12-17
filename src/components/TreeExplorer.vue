@@ -3,11 +3,9 @@
     <ag-grid-vue
       class="ag-theme-alpine"
       style="width: 100%"
-
       :rowData="rowData"
       :columnDefs="columnDefs"
       :defaultColDef="defaultColDef"
-
       :treeData="true"
       :getDataPath="getDataPath"
       :getRowId="getRowId"
@@ -25,7 +23,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { AgGridVue } from 'ag-grid-vue3'
 
 import 'ag-grid-community/styles/ag-grid.css'
@@ -45,10 +43,8 @@ import TreeStore from '../lib/TreeStore'
 import type { Id, TreeNodeBase } from '../lib/types'
 
 type ExplorerRow = TreeNodeBase & {
-  path: string[]
-  category: 'Группа' | 'Элемент'
+  category?: 'Группа' | 'Элемент' 
 }
-
 
 const baseTree: TreeNodeBase[] = [
   { id: 1, parent: null, label: 'Айтем 1' },
@@ -61,36 +57,56 @@ const baseTree: TreeNodeBase[] = [
   { id: 8, parent: 4, label: 'Айтем 8' }
 ]
 
-function buildLargeDataset(multiplier: number): TreeNodeBase[] {
-  const items: TreeNodeBase[] = []
-  const blockSize = 100
 
-  for (let copy = 0; copy < multiplier; copy += 1) {
-    const suffix = copy === 0 ? '' : `-${copy}`
-    const offset = copy * blockSize
-    const transformId = (value: Id | null): Id | null => {
-      if (value === null) return null
-      if (typeof value === 'number') return value + offset
-      return copy === 0 ? value : `${value}${suffix}`
+const store = new TreeStore<TreeNodeBase>(baseTree)
+const rowData = ref<ExplorerRow[]>([])
+
+const idMap = computed(() => {
+  const map = new Map<Id, TreeNodeBase>()
+  store.getAll().forEach(item => map.set(item.id, item))
+  return map
+})
+
+
+
+const getDataPath = (data: ExplorerRow): string[] => {
+
+  const path: string[] = []
+  const visited = new Set<Id>()
+  let currentId: Id | null = data.parent
+  
+  while (currentId !== null) {
+    if (visited.has(currentId)) {
+      console.warn('Обнаружен цикл в данных:', currentId)
+      break
     }
-
-    baseTree.forEach((node) => {
-      items.push({
-        ...node,
-        id: transformId(node.id)!,
-        parent: transformId(node.parent),
-        label: copy === 0 ? node.label : `${node.label} #${copy + 1}`
-      })
-    })
+    visited.add(currentId)
+    
+    const parent = idMap.value.get(currentId)
+    if (!parent) break
+    
+    path.unshift(String(parent.label)) 
+    currentId = parent.parent
   }
+  
+  path.push(String(data.label))
+  
 
-  return items
+  return path
 }
 
-const initialItems = buildLargeDataset(3)
+const categoryCache = new Map<Id, 'Группа' | 'Элемент'>()
 
-const store = new TreeStore<TreeNodeBase>(initialItems)
-const rowData = ref<ExplorerRow[]>([])
+const getCategory = (id: Id): 'Группа' | 'Элемент' => {
+  if (categoryCache.has(id)) {
+    return categoryCache.get(id)!
+  }
+  
+  const hasChildren = store.getChildren(id).length > 0
+  const category = hasChildren ? 'Группа' : 'Элемент'
+  categoryCache.set(id, category)
+  return category
+}
 
 const columnDefs = ref<ColDef<ExplorerRow>[]>([
   {
@@ -105,17 +121,26 @@ const columnDefs = ref<ColDef<ExplorerRow>[]>([
   {
     headerName: 'Категория',
     width: 140,
-    field: 'category'
+    valueGetter: (p: ValueGetterParams<ExplorerRow>) => {
+      return p.data ? getCategory(p.data.id) : ''
+    }
   },
   {
     headerName: 'ID',
     width: 160,
     field: 'id',
-    valueGetter: (p: ValueGetterParams) => (p.data ? String(p.data.id) : '')
+    valueGetter: (p: ValueGetterParams<ExplorerRow>) => {
+      return p.data ? String(p.data.id) : ''
+    }
   }
 ])
 
-const defaultColDef: ColDef<ExplorerRow> = { resizable: true, sortable: true, filter: true, flex: 1 }
+const defaultColDef: ColDef<ExplorerRow> = { 
+  resizable: true, 
+  sortable: true, 
+  filter: true, 
+  flex: 1 
+}
 
 const autoGroupColumnDef: ColDef<ExplorerRow> = {
   headerName: 'Название',
@@ -125,40 +150,32 @@ const autoGroupColumnDef: ColDef<ExplorerRow> = {
   }
 }
 
-const getRowId = (params: { data: ExplorerRow }) => String(params.data.id)
+const getRowId = (params: { data: ExplorerRow }) => {
+  return String(params.data.id)
+}
 
-const getDataPath = (data: ExplorerRow) => data.path
-
-function rebuild() {
-  const all = store.getAll()
-  rowData.value = all.map((item): ExplorerRow => {
-    const parents = store.getAllParents(item.id).slice().reverse()
-    const path: string[] = parents
-      .filter((n) => n.id !== item.id)
-      .map((n) => String(n.label ?? n.id))
-
-    path.push(String(item.label ?? item.id))
-
-    const hasChildren = store.getChildren(item.id).length > 0
-
-    return {
-      ...item,
-      path,
-      category: hasChildren ? 'Группа' : 'Элемент'
-    }
+function initData() {
+  rowData.value = store.getAll()
+  
+  store.getAll().forEach(item => {
+    getCategory(item.id) 
   })
 }
 
-rebuild()
-</script>
 
+onMounted(() => {
+  initData()
+})
+</script>
 <style>
 .tree-explorer-shell {
   width: 100%;
 }
 
+
+
 .tree-explorer-shell .ag-row-animation {
-  transition: transform 100ms linear, opacity 120ms linear;
+  transition: transform 100ms linear, opacity 100ms linear;
   will-change: transform, opacity;
 }
 
@@ -170,3 +187,4 @@ rebuild()
   opacity: 1;
 }
 </style>
+

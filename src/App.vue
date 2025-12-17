@@ -1,5 +1,5 @@
 <template>
-  <main style="padding:16px">
+  <main style="padding:0 16px">
     <h1 style="margin-bottom:12px">Test</h1>
     <TreeExplorer />
   </main>
