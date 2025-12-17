@@ -57,7 +57,6 @@ const baseTree: TreeNodeBase[] = [
   { id: 8, parent: 4, label: 'Айтем 8' }
 ]
 
-
 const store = new TreeStore<TreeNodeBase>(baseTree)
 const rowData = ref<ExplorerRow[]>([])
 
@@ -66,8 +65,6 @@ const idMap = computed(() => {
   store.getAll().forEach(item => map.set(item.id, item))
   return map
 })
-
-
 
 const getDataPath = (data: ExplorerRow): string[] => {
 
@@ -96,16 +93,12 @@ const getDataPath = (data: ExplorerRow): string[] => {
   return path
 }
 
-const categoryCache = new Map<Id, 'Группа' | 'Элемент'>()
+
 
 const getCategory = (id: Id): 'Группа' | 'Элемент' => {
-  if (categoryCache.has(id)) {
-    return categoryCache.get(id)!
-  }
-  
   const hasChildren = store.getChildren(id).length > 0
   const category = hasChildren ? 'Группа' : 'Элемент'
-  categoryCache.set(id, category)
+
   return category
 }
 
